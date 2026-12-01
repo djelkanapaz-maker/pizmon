@@ -12,8 +12,11 @@ const fonts = [400, 500, 700, 800].map((w) => ff('Heebo', `heebo/files/heebo-heb
   + [400, 500, 700].map((w) => ff('HeeboL', `heebo/files/heebo-latin-${w}-normal.woff2`, w)).join('')
   + ['hebrew', 'latin'].map((r) => ff('Rubik', `rubik/files/rubik-${r}-900-normal.woff2`, 900)).join('');
 const LOGO = uri('public/brand/paskol-logo.webp', 'image/webp');
-const shot = (n) => uri(`public/landing/${n}-light.webp`, 'image/webp');
-const DATE = '29.11.2026';
+// app screens: landing ones, plus the brief form from the tutorial capture (light look)
+const shot = (n) => n.endsWith('.png') ? uri(n, 'image/png') : uri(`public/landing/${n}-light.webp`, 'image/webp');
+const SHOTS = [['home', 'מסך הבית'], ['library', 'מאגר המוזיקה'], ['moments', 'שיר לכל רגע'],
+  ['scripts/tutorial/out/reel-light/p13-brief.png', 'טופס התקציר'], ['brief', 'שליחה לדיג׳יי']];
+const DATE = '01.12.2026';
 
 const COUPLES = [
   'שיר לכל רגע: כניסה לחופה, שבירת הכוס, ריקוד ראשון ועוד',
@@ -54,6 +57,7 @@ const PLANS = [
     file: 'הסכם לקוח פסקול - חברות 1000+ חתונות.pdf', tag: 'מסלול חברות',
     title: 'פסקול לחברות תקליטנים', sub: 'לחברה שמפעילה יותר מ-1,000 חתונות בשנה',
     price: '1,200', year: '14,400', perWedding: 'פחות מ-15', weddings: 'ללא הגבלה', djs: 'ללא הגבלה',
+    setup: { price: '500', text: 'בניית ממשק Custom Made עם המיתוג של החברה, ובניית ממשק ניהול בהתאמה אישית להנהלה ולדיג׳ייז הפעילים בחברה. רכישת דומיין עבור האפליקציה, אם החברה תהיה מעוניינת, כרוכה בעלות נוספת.' },
     lead: 'כל הדיג׳ייז של החברה עובדים במערכת אחת, וההנהלה רואה את כל החתונות במקום אחד.',
     cols: [
       ['מה הזוגות מקבלים', COUPLES],
@@ -67,7 +71,14 @@ const PLANS = [
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const list = (items) => `<ul>${items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>`;
 
-const html = (p) => `<!doctype html><html dir="rtl" lang="he"><head><meta charset="utf-8"><style>${fonts}
+const features = (p, first = false) => `
+    <h2${first ? ' style="margin-top:0"' : ''}>מה זה פסקול</h2>
+    <p class="about">פסקול היא אפליקציה שבה הזוג בונה את המוזיקה של החתונה, שלב אחרי שלב. היא נבנתה מניסיון של יותר מ-600 חתונות, וזמינה ב-App Store, ב-Google Play ובאתר paskol.app.</p>
+    <div class="cols ${p.cols.length === 3 ? 'c3' : 'c2'}">
+      ${p.cols.map(([h, items]) => `<div class="card"><h3>${esc(h)}</h3>${list(items)}</div>`).join('')}
+    </div>`;
+
+const html = (p, N = p.setup ? 3 : 2) => `<!doctype html><html dir="rtl" lang="he"><head><meta charset="utf-8"><style>${fonts}
 @page{size:A4;margin:0}
 *{margin:0;padding:0;box-sizing:border-box}
 :root{--ivory:#f8f4ed;--ivory2:#f0e9de;--line:#e4dacb;--champ:#d7c3a6;--champ-d:#8f7756;--taupe:#a89886;--ink:#1f1f1f;--dim:#6f6457}
@@ -103,6 +114,13 @@ h1{font-family:Rubik,Heebo;font-weight:900;font-size:30pt;line-height:1.08;margi
 h2{font-family:Rubik,Heebo;font-weight:900;font-size:13pt;margin:8mm 0 3mm;display:flex;align-items:center;gap:2.5mm}
 h2::before{content:'';width:6mm;height:1.2mm;background:var(--champ);border-radius:1mm}
 .about{color:var(--ink)}
+.launch{margin-top:3mm;font-size:9pt;color:var(--champ-d)}
+.launch b{font-family:Rubik,Heebo;font-weight:900;letter-spacing:.02em}
+.setup{margin-top:3mm;display:flex;gap:5mm;align-items:center;border:1px solid var(--champ);border-radius:4mm;padding:3.5mm 5mm;background:#fff}
+.setup div{flex:none;min-width:44mm}
+.setup i{display:block;font-style:normal;font-size:8pt;color:var(--champ-d)}
+.setup b{font-family:Rubik,HeeboL;font-weight:900;font-size:14pt}
+.setup p{font-size:8.6pt;line-height:1.5;color:var(--dim)}
 .cols{display:grid;gap:4mm;margin-top:5mm}
 .cols.c2{grid-template-columns:1fr 1fr}.cols.c3{grid-template-columns:1fr 1fr 1fr}
 .card{background:var(--ivory);border:1px solid var(--line);border-radius:4mm;padding:5mm 5mm 4mm}
@@ -111,8 +129,8 @@ ul{list-style:none}
 li{position:relative;padding-inline-start:5mm;margin-bottom:1.6mm;font-size:9.5pt;line-height:1.45}
 li::before{content:'';position:absolute;inset-inline-start:0;top:1.9mm;width:2mm;height:2mm;border-radius:50%;border:1.4px solid var(--champ-d)}
 .c3 li{font-size:8.6pt;margin-bottom:1.3mm}.c3 .card{padding:4.5mm 4.5mm 3.5mm}
-.shots{display:flex;gap:6mm;justify-content:center;margin-top:2mm}
-.phone{width:36mm;padding:1.6mm;background:#1d1b19;border-radius:6mm;box-shadow:0 3mm 7mm -2mm rgba(31,31,31,.35)}
+.shots{display:flex;gap:4mm;justify-content:center;margin-top:2mm}
+.phone{width:30.5mm;padding:1.6mm;background:#1d1b19;border-radius:6mm;box-shadow:0 3mm 7mm -2mm rgba(31,31,31,.35)}
 .phone img{display:block;width:100%;border-radius:4.6mm}
 .cap{text-align:center;font-size:8pt;color:var(--dim);margin-top:2mm}
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}
@@ -143,33 +161,37 @@ li::before{content:'';position:absolute;inset-inline-start:0;top:1.9mm;width:2mm
   <div class="body">
     <p class="lead">${esc(p.lead)}</p>
     <div class="price">
-      <div class="main"><div class="label">מחיר חודשי</div><div class="num">${p.price}<small>₪</small></div><div class="per">לחודש + מע״מ</div></div>
+      <div class="main"><div class="label">מחיר השקה חודשי</div><div class="num">${p.price}<small>₪</small></div><div class="per">לחודש + מע״מ</div></div>
       <div class="stats">
-        <div class="stat"><i>מחיר שנתי</i><b>${p.year} ₪ + מע״מ</b></div>
+        <div class="stat"><i>מחיר שנתי (12 חודשים ראשונים)</i><b>${p.year} ₪ + מע״מ</b></div>
         <div class="stat"><i>עלות לחתונה</i><b>${p.perWedding} ₪</b></div>
         <div class="stat"><i>חתונות בשנה</i><b>${p.weddings}</b></div>
         <div class="stat"><i>משתמשי דיג׳יי</i><b>${p.djs}</b></div>
       </div>
     </div>
-    <h2>מה זה פסקול</h2>
-    <p class="about">פסקול היא אפליקציה שבה הזוג בונה את המוזיקה של החתונה, שלב אחרי שלב. היא נבנתה מניסיון של יותר מ-600 חתונות, וזמינה ב-App Store, ב-Google Play ובאתר paskol.app.</p>
-    <div class="cols ${p.cols.length === 3 ? 'c3' : 'c2'}">
-      ${p.cols.map(([h, items]) => `<div class="card"><h3>${esc(h)}</h3>${list(items)}</div>`).join('')}
-    </div>
+    <p class="launch"><b>מחירי השקה</b> · המחירים תקפים ל-12 החודשים הראשונים בלבד.</p>
+    ${p.setup ? `<div class="setup"><div><i>עלות הטמעה חד פעמית</i><b>${p.setup.price} ₪ + מע״מ</b></div><p>${esc(p.setup.text)}</p></div>` : ''}
+    ${p.setup ? '' : features(p)}
   </div>
-  <div class="foot"><span><b>פסקול</b> · הרגעים שלכם. המוזיקה שלנו.</span><span class="l">elkanapazmusic@gmail.com · paskol.app</span><span>1 / 2</span></div>
+  <div class="foot"><span><b>פסקול</b> · הרגעים שלכם. המוזיקה שלנו.</span><span class="l">elkanapazmusic@gmail.com · paskol.app</span><span>1 / ${N}</span></div>
 </section>
 
 <section class="page">
   <div class="body" style="padding-top:14mm">
-    <h2 style="margin-top:0">ככה זה נראה אצל הזוגות</h2>
+    ${p.setup ? features(p, true) : ''}
+    <h2 style="${p.setup ? '' : 'margin-top:0'}">ככה זה נראה אצל הזוגות</h2>
     <div class="shots">
-      ${[['home', 'מסך הבית'], ['moments', 'שיר לכל רגע'], ['brief', 'התקציר לדיג׳יי']].map(([n, c]) => `<div><div class="phone"><img src="${shot(n)}"></div><div class="cap">${c}</div></div>`).join('')}
+      ${SHOTS.map(([n, c]) => `<div><div class="phone"><img src="${shot(n)}"></div><div class="cap">${c}</div></div>`).join('')}
     </div>
     <h2>איך מתחילים</h2>
     <div class="steps">${p.steps.map((s, i) => `<div class="step"><b>${i + 1}</b><span>${esc(s)}</span></div>`).join('')}</div>
-    <h2>תנאים</h2>
-    <p class="terms">המחירים אינם כוללים מע״מ. החיוב חודשי. השימוש באפליקציה כפוף לתנאי השימוש ולמדיניות הפרטיות שבאתר paskol.app. כל הזכויות באפליקציה, בעיצוב ובתוכן שמורות לאלקנה פז.</p>
+    ${p.setup ? `</div>
+  <div class="foot"><span><b>פסקול</b> · הרגעים שלכם. המוזיקה שלנו.</span><span class="l">elkanapazmusic@gmail.com · paskol.app</span><span>2 / ${N}</span></div>
+</section>
+<section class="page">
+  <div class="body" style="padding-top:14mm">
+    <h2 style="margin-top:0">תנאים</h2>` : '<h2>תנאים</h2>'}
+    <p class="terms">המחירים הם מחירי השקה, ותקפים ל-12 החודשים הראשונים בלבד. המחירים אינם כוללים מע״מ. החיוב חודשי.${p.setup ? ' עלות ההטמעה משולמת פעם אחת. רכישת דומיין עבור האפליקציה, אם החברה תבחר בכך, כרוכה בעלות נוספת.' : ''} השימוש באפליקציה כפוף לתנאי השימוש ולמדיניות הפרטיות שבאתר paskol.app. כל הזכויות באפליקציה, בעיצוב ובתוכן שמורות לאלקנה פז.</p>
     <h2>אישור ההסכם</h2>
     <div class="sign">
       <div class="box"><h3>הלקוח</h3>
@@ -186,7 +208,7 @@ li::before{content:'';position:absolute;inset-inline-start:0;top:1.9mm;width:2mm
       </div>
     </div>
   </div>
-  <div class="foot"><span><b>פסקול</b> · הרגעים שלכם. המוזיקה שלנו.</span><span class="l">elkanapazmusic@gmail.com · paskol.app</span><span>2 / 2</span></div>
+  <div class="foot"><span><b>פסקול</b> · הרגעים שלכם. המוזיקה שלנו.</span><span class="l">elkanapazmusic@gmail.com · paskol.app</span><span>${N} / ${N}</span></div>
 </section>
 </body></html>`;
 
