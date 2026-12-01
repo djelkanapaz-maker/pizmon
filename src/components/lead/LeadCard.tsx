@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { getI18n } from '@/i18n/server';
+import { fmt } from '@/i18n/format';
+import { getBrand } from '@/server/brand';
 import type { WeddingEvent } from '@/server/queries';
 import { IconChevron } from '@/components/icons';
 import { RequestCallButton } from './RequestCallButton';
@@ -10,6 +12,7 @@ import { RequestCallButton } from './RequestCallButton';
  */
 export async function LeadCard({ event, compact = false }: { event: WeddingEvent; compact?: boolean }) {
   const { m } = await getI18n();
+  const brand = await getBrand();
   const requested = !!event.call_requested_at;
   if (event.has_dj) {
     return (
@@ -30,7 +33,7 @@ export async function LeadCard({ event, compact = false }: { event: WeddingEvent
   return (
     <div className="rounded-[20px] bg-paper text-ink p-5 md:p-6">
       <p className="display text-xl md:text-2xl">{m.lead.noDjTitle}</p>
-      <p className="mt-2 text-sm opacity-85 leading-relaxed">{m.lead.noDjBody}</p>
+      <p className="mt-2 text-sm opacity-85 leading-relaxed">{brand.custom ? fmt(m.lead.noDjBodyBrand, { brand: brand.name }) : m.lead.noDjBody}</p>
       <div className="mt-4">
         {requested ? <p className="font-bold text-champagne">{m.lead.requested}</p> : <RequestCallButton label={m.lead.request} done={m.lead.requested} variant="champagne" />}
       </div>

@@ -1,11 +1,13 @@
 import type { MetadataRoute } from 'next';
+import { getBrand } from '@/server/brand';
 
-export default function manifest(): MetadataRoute.Manifest {
-  const name = process.env.NEXT_PUBLIC_BRAND_NAME ?? 'פסקול';
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  const brand = await getBrand();
+  const name = brand.name;
   return {
     name,
     short_name: name.split(' ').slice(0, 2).join(' '),
-    description: 'הרגעים שלכם. המוזיקה שלנו.',
+    description: brand.tagline ?? 'הרגעים שלכם. המוזיקה שלנו.',
     start_url: '/',
     display: 'standalone',
     orientation: 'portrait',

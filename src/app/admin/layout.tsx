@@ -7,6 +7,7 @@ import { completeAppleTracks } from '@/server/spotify-link';
 import { requireRole } from '@/server/session';
 import { getI18n } from '@/i18n/server';
 import { StaffShell } from '@/components/StaffShell';
+import { isPlatformAdmin } from '@/server/platform';
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const s = await requireRole('admin');
@@ -30,6 +31,8 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     { href: '/admin/radio', label: m.admin.radio },
     { href: '/admin/questionnaire', label: m.admin.questionnaire },
     { href: '/admin/settings', label: m.admin.settings },
+    // the platform owner: every company, new companies, their brands
+    ...((await isPlatformAdmin()) ? [{ href: '/admin/platform', label: m.platform.nav }] : []),
   ];
   return <StaffShell brand={s.company.brand_name} title={m.admin.title} items={items} email={s.email} notificationsHref="/admin/notifications" skin={s.skin}>{children}</StaffShell>;
 }

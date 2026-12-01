@@ -34,7 +34,7 @@ export type BriefDoc = {
   djNotes: string | null;
 };
 
-export type BriefAssets = { fonts: { family: string; weight: number; base64: string }[]; logoSvg: string };
+export type BriefAssets = { fonts: { family: string; weight: number; base64: string }[]; logoSvg: string; /** a company's own footer line (its brand) */ footer?: string };
 
 const T = {
   he: {
@@ -66,7 +66,7 @@ const esc = (s: string | null | undefined) => (s ?? '').replace(/[&<>"']/g, (c) 
 
 /** Print-friendly: black & white, thin rules, no filled areas — light on printer ink. */
 export function renderBriefHtml(d: BriefDoc, a: BriefAssets): string {
-  const t = T[d.locale];
+  const t = a.footer ? { ...T[d.locale], footer: esc(a.footer) } : T[d.locale];
   const rtl = d.locale === 'he';
   const start = rtl ? 'right' : 'left';
   const end = rtl ? 'left' : 'right';

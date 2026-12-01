@@ -1,6 +1,7 @@
 import { requireCouple } from '@/server/session';
 import { supabaseServer } from '@/lib/supabase/server';
 import { getI18n } from '@/i18n/server';
+import { getBrand } from '@/server/brand';
 import { Badge, Cover, DemoBadge, EmptyState, PageHeader, SectionHeader } from '@/components/ui';
 import { PlayToggle } from '@/components/audio/MiniPlayer';
 import { IconExternal } from '@/components/icons';
@@ -41,7 +42,7 @@ export default async function RadioPage() {
 
       {featured.length > 0 && (
         <section className="mt-10">
-          <SectionHeader title={m.home.featuredMixes} />
+          <SectionHeader title={(await getBrand()).custom ? m.home.featuredMixesBrand : m.home.featuredMixes} />
           <div className="scroll-x pb-2">
             {featured.map((c) => (
               <div key={c.id} className="w-56 card p-3 flex flex-col gap-3">

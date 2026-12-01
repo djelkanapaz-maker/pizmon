@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getSession, homeFor } from '@/server/session';
+import { brandForHost } from '@/server/brand';
 import { getI18n } from '@/i18n/server';
 import { BrandMark, FlowLines, SoundWave } from '@/components/brand';
 import { LocaleSwitch } from '@/components/LocaleSwitch';
@@ -51,6 +52,8 @@ export const metadata: Metadata = {
 export default async function Root({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await getSession();
   if (s) redirect(homeFor(s.role));
+  // a company's own web address has no פסקול landing page: straight to sign-in
+  if ((await brandForHost()).custom) redirect('/login');
   const sp = await searchParams;
   const { m } = await getI18n();
   const L = m.landing;

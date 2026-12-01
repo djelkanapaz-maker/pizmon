@@ -1,6 +1,6 @@
 // A couple signs up for free (paskol.app): a lead for the company, no DJ step, can ask to be called back.
 import { describe, expect, it } from 'vitest';
-import { adminClient, createCouple, fn, signIn, sql, TEST_PASSWORD, uniq } from '../helpers/stack';
+import { adminClient, createCouple, fn, signIn, sql, TEST_PASSWORD, token, uniq } from '../helpers/stack';
 
 const ip = () => `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
 const base = (email: string, extra: Record<string, unknown> = {}) => ({
@@ -20,7 +20,13 @@ describe('free self sign-up', () => {
     const [lead] = await sql<{ status: string; source: string }>('select status, source from public.event_leads where event_id = $1', [eventId]);
     expect(lead).toEqual({ status: 'new', source: 'fb / group' });
     expect(await sql('select 1 from public.dj_assignments where event_id = $1', [eventId])).toHaveLength(0);
-    expect((await sql(`select 1 from public.notifications where event_id = $1 and type = 'lead_new'`, [eventId])).length).toBeGreaterThan(0);
+    expect((await sql(`select 1 from public.notifications where event_id = $1 and type = 'signup_pending'`, [eventId])).length).toBeGreaterThan(0);
+    expect((await sql<{ access_pending: boolean }>('select access_pending from public.wedding_events where id = $1', [eventId]))[0].access_pending).toBe(true);
+
+    // no sign-in until an admin approves the sign-up
+    await expect(signIn(email)).rejects.toThrow(/banned/i);
+    const admin = await adminClient();
+    expect((await fn('approve_signup', { event_id: eventId }, await token(admin))).status).toBe(200);
 
     // the couple signs in with the password they chose, sees their wedding but never the lead
     const couple = await signIn(email);
@@ -66,6 +72,7 @@ describe('free self sign-up', () => {
     const email = uniq('call');
     const r = await fn('self_signup', base(email, { contact_consent: false }), undefined, { 'x-forwarded-for': ip() });
     const eventId = r.body.event_id as string;
+    expect((await fn('approve_signup', { event_id: eventId }, await token(await adminClient()))).status).toBe(200);
     const couple = await signIn(email);
     expect((await couple.rpc('couple_request_call')).error).toBeNull();
     const [ev] = await sql<{ contact_consent: boolean; called: boolean }>('select contact_consent, call_requested_at is not null as called from public.wedding_events where id = $1', [eventId]);

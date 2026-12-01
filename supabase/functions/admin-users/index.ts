@@ -13,6 +13,11 @@ async function appUrlFor(companyId: string) {
   const { data } = await admin.from('companies').select('app_url').eq('id', companyId).maybeSingle();
   return ((data?.app_url as string | null) ?? ENV_APP_URL ?? 'http://localhost:3000').replace(/\/$/, '');
 }
+/** The name a company's emails go out under: its own brand when it has one (its own logo), else פסקול. */
+async function brandNameFor(companyId: string) {
+  const { data } = await admin.from('companies').select('brand_name, logo_url').eq('id', companyId).maybeSingle();
+  return data?.logo_url ? String(data.brand_name) : 'פסקול';
+}
 const BOOTSTRAP_SECRET = Deno.env.get('BOOTSTRAP_SECRET');
 const SIGNUP_SECRET = Deno.env.get('SIGNUP_SECRET');
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
@@ -71,6 +76,16 @@ async function requireAdmin(req: Request, companyId: string) {
   return { user: data.user, asCaller };
 }
 
+async function requirePlatformAdmin(req: Request) {
+  const token = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
+  if (!token) throw new HttpError(401, 'unauthenticated');
+  const { data, error } = await admin.auth.getUser(token);
+  if (error || !data.user) throw new HttpError(401, 'unauthenticated');
+  const { data: pa } = await admin.from('platform_admins').select('user_id').eq('user_id', data.user.id).maybeSingle();
+  if (!pa) throw new HttpError(403, 'platform_only');
+  return data.user;
+}
+
 async function findUserByEmail(e: string) {
   // profiles mirrors auth.users emails (trigger on insert)
   const { data } = await admin.from('profiles').select('id').eq('email', e).maybeSingle();
@@ -93,12 +108,15 @@ async function activationLink(companyId: string, e: string, meta: Record<string,
   return { userId: data.user.id, link, type, isNew: !existing };
 }
 
-async function maybeEmail(to: string, subject: string, html: string) {
+async function maybeEmail(to: string, subject: string, html: string, fromName?: string) {
   if (!RESEND_API_KEY || !EMAIL_FROM) return { sent: false, reason: 'email_not_configured' };
+  // a company with its own brand sends under its own name (same address)
+  const address = EMAIL_FROM.match(/<([^>]+)>/)?.[1] ?? EMAIL_FROM;
+  const from = fromName ? `${fromName.replace(/[<>"]/g, '')} <${address}>` : EMAIL_FROM;
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: EMAIL_FROM, to, subject, html }),
+    body: JSON.stringify({ from, to, subject, html }),
   });
   return r.ok ? { sent: true } : { sent: false, reason: `email_failed_${r.status}` };
 }
@@ -246,8 +264,11 @@ const actions: Record<string, (req: Request, b: Body) => Promise<unknown>> = {
     signupHits.set(ip, [...hits, now]);
     signupHits.set('*', [...all, now]);
 
+    // the company whose web address the couple signed up on, else the platform's own
+    const host = typeof b.host === 'string' ? b.host.toLowerCase().split(':')[0].replace(/^www\./, '').slice(0, 253) : '';
+    const { data: byHost } = host ? await admin.from('companies').select('id').eq('custom_domain', host).maybeSingle() : { data: null };
     const slug = Deno.env.get('SELF_SIGNUP_COMPANY') ?? 'pizmon';
-    const { data: company } = await admin.from('companies').select('id').eq('slug', slug).maybeSingle();
+    const { data: company } = byHost ? { data: byHost } : await admin.from('companies').select('id').eq('slug', slug).maybeSingle();
     if (!company) throw new HttpError(503, 'signup_closed');
     const e = email(b.email)!;
     const password = typeof b.password === 'string' ? b.password : '';
@@ -306,12 +327,13 @@ const actions: Record<string, (req: Request, b: Body) => Promise<unknown>> = {
       const APP_URL = await appUrlFor(company.id);
       // and an email to each admin, when email is configured
       const esc = (v: unknown) => String(v ?? '').replace(/[<>&]/g, '');
-      const html = `<div dir="rtl" style="font-family:Arial,sans-serif"><p><b>הרשמה חדשה לפסקול ממתינה לאישור</b></p>
+      const brandName = await brandNameFor(company.id);
+      const html = `<div dir="rtl" style="font-family:Arial,sans-serif"><p><b>הרשמה חדשה ל${esc(brandName)} ממתינה לאישור</b></p>
         <p>${esc(names)}<br>טלפון: ${esc(phone)}<br>אימייל: ${esc(e)}<br>תאריך: ${esc(date ?? 'עוד לא נקבע')}${b.venue_name ? `<br>מקום: ${esc(b.venue_name)}` : ''}<br>דיג׳יי: ${b.has_dj ? esc(b.other_dj_name ?? 'יש') : 'עוד לא סגרו'}</p>
         <p><a href="${APP_URL}/admin/leads?f=pending">לאישור או דחייה</a></p></div>`;
       for (const a of admins ?? []) {
         const { data: u } = await admin.auth.admin.getUserById((a as { user_id: string }).user_id);
-        if (u?.user?.email) await maybeEmail(u.user.email, `הרשמה חדשה ממתינה לאישור: ${names}`, html);
+        if (u?.user?.email) await maybeEmail(u.user.email, `הרשמה חדשה ממתינה לאישור: ${names}`, html, brandName);
       }
     }
     return { event_id: ev.id };
@@ -336,11 +358,13 @@ const actions: Record<string, (req: Request, b: Body) => Promise<unknown>> = {
     const { link } = await activationLink(companyId, e, {});
     const name = String(user.user_metadata?.full_name ?? '').replace(/[<>&]/g, '');
     const he = user.user_metadata?.locale !== 'en';
-    const r = await maybeEmail(e, he ? 'איפוס סיסמה לפסקול' : 'Reset your Paskol password', he
-      ? `<div dir="rtl" style="font-family:Arial,sans-serif;font-size:16px"><p>היי${name ? ` ${name}` : ''},</p><p>ביקשתם לאפס את הסיסמה לפסקול. לחצו על הכפתור כדי לבחור סיסמה חדשה:</p>
+    const brandName = (await brandNameFor(companyId)).replace(/[<>&]/g, '');
+    const brandEn = brandName === 'פסקול' ? 'Paskol' : brandName;
+    const r = await maybeEmail(e, he ? `איפוס סיסמה ל${brandName}` : `Reset your ${brandEn} password`, he
+      ? `<div dir="rtl" style="font-family:Arial,sans-serif;font-size:16px"><p>היי${name ? ` ${name}` : ''},</p><p>ביקשתם לאפס את הסיסמה ל${brandName}. לחצו על הכפתור כדי לבחור סיסמה חדשה:</p>
          <p><a href="${link}" style="display:inline-block;background:#1f1f1f;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:bold">בחירת סיסמה חדשה</a></p>
          <p style="color:#777;font-size:13px">אם לא ביקשתם, אפשר להתעלם מההודעה הזאת.</p></div>`
-      : `<p>Hi${name ? ` ${name}` : ''},</p><p>You asked to reset your Paskol password. Choose a new one here:</p><p><a href="${link}">${link}</a></p><p>If you didn't ask, ignore this email.</p>`);
+      : `<p>Hi${name ? ` ${name}` : ''},</p><p>You asked to reset your ${brandEn} password. Choose a new one here:</p><p><a href="${link}">${link}</a></p><p>If you didn't ask, ignore this email.</p>`, brandName);
     return r.sent ? { ok: true } : { fallback: true };
   },
 
@@ -360,11 +384,82 @@ const actions: Record<string, (req: Request, b: Body) => Promise<unknown>> = {
       type: 'couple_approved', entity_type: 'wedding_event', entity_id: eventId, staff_only: true, payload: {} });
     const APP_URL = await appUrlFor(ev.company_id);
     const name = String(ev.partner_one_name ?? '').replace(/[<>&]/g, '');
+    const brandName = (await brandNameFor(ev.company_id)).replace(/[<>&]/g, '');
     const email_result = ev.access_pending && ev.invite_email
-      ? await maybeEmail(ev.invite_email, 'ההרשמה שלכם לפסקול אושרה',
-        `<div dir="rtl" style="font-family:Arial,sans-serif"><p>היי ${name},</p><p>ההרשמה שלכם לפסקול אושרה, אפשר להתחבר עם האימייל והסיסמה שבחרתם:</p><p><a href="${APP_URL}/login">${APP_URL}/login</a></p><p>אלקנה פז</p></div>`)
+      ? await maybeEmail(ev.invite_email, `ההרשמה שלכם ל${brandName} אושרה`,
+        `<div dir="rtl" style="font-family:Arial,sans-serif"><p>היי ${name},</p><p>ההרשמה שלכם ל${brandName} אושרה, אפשר להתחבר עם האימייל והסיסמה שבחרתם:</p><p><a href="${APP_URL}/login">${APP_URL}/login</a></p><p>${brandName === 'פסקול' ? 'אלקנה פז' : brandName}</p></div>`, brandName)
       : { sent: false, reason: 'not_needed' };
     return { approved: eventId, email: email_result };
+  },
+
+  /**
+   * Platform owner: opens a new company (a DJ or a DJ company) with its own admin login, a copy of the platform's
+   * music library, moments, collections and questionnaire, and optionally its brand and web address.
+   */
+  async create_company(req, b) {
+    await requirePlatformAdmin(req);
+    const name = str(b.brand_name, 'brand_name', { required: true, max: 60 })!;
+    const e = email(b.admin_email)!;
+    const adminName = str(b.admin_name, 'admin_name', { max: 80 });
+    const djName = str(b.dj_name, 'dj_name', { max: 80 });
+    const hex = (v: unknown, f: string) => { const x = str(v, f, { max: 7 }); if (x && !/^#[0-9a-fA-F]{6}$/.test(x)) throw new HttpError(400, 'invalid_input', `${f} is invalid`); return x; };
+    const primary = hex(b.color_primary, 'color_primary'), accent = hex(b.color_accent, 'color_accent');
+    const domain = str(b.custom_domain, 'custom_domain', { max: 253 })?.toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '') || null;
+    if (domain && !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(domain)) throw new HttpError(400, 'invalid_input', 'custom_domain is invalid');
+    const base = (str(b.slug, 'slug', { max: 40 }) ?? name).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32) || 'co';
+    const { data: taken } = await admin.from('companies').select('slug').like('slug', `${base}%`);
+    const used = new Set((taken ?? []).map((c: { slug: string }) => c.slug));
+    let slug = base;
+    for (let i = 2; used.has(slug); i++) slug = `${base}-${i}`;
+    const existing = await findUserByEmail(e);
+    if (existing) {
+      const { data: m } = await admin.from('company_members').select('role').eq('user_id', existing.id).limit(1).maybeSingle();
+      if (m) throw new HttpError(409, 'email_in_use', `this email already belongs to a ${m.role}`);
+    }
+    const { data: template } = await admin.from('companies').select('id, app_url, assignment_policy, couple_selection_requires_approval, default_locale')
+      .eq('slug', Deno.env.get('SELF_SIGNUP_COMPANY') ?? 'pizmon').maybeSingle();
+    const { data: co, error } = await admin.from('companies').insert({
+      slug, brand_name: name, brand_tagline_he: str(b.tagline, 'tagline', { max: 120 }),
+      assignment_policy: template?.assignment_policy ?? 'company_assigned',
+      couple_selection_requires_approval: template?.couple_selection_requires_approval ?? false,
+      default_locale: template?.default_locale ?? 'he', contact_email: e,
+      app_url: domain ? `https://${domain}` : template?.app_url ?? null,
+      custom_domain: domain, color_primary: primary, color_accent: accent,
+      logo_url: str(b.logo_url, 'logo_url', { max: 1000 }), logo_dark_url: str(b.logo_dark_url, 'logo_dark_url', { max: 1000 }),
+    }).select('id').single();
+    if (error) throw new HttpError(error.code === '23505' ? 409 : 400, error.code === '23505' ? 'domain_taken' : 'create_failed', error.message);
+    try {
+      if (template && b.clone_content !== false) {
+        const { error: cErr } = await admin.rpc('platform_clone_content', { p_src: template.id, p_dst: co.id });
+        if (cErr) throw new HttpError(500, 'clone_failed', cErr.message);
+      }
+      const { userId, link } = await activationLink(co.id, e, { full_name: adminName ?? name, locale: 'he' });
+      await ensureMembership(admin, co.id, userId, 'admin');
+      // the company's DJ profile (a solo DJ is both the admin and the DJ couples see)
+      if (djName) await admin.from('djs').insert({ company_id: co.id, display_name: djName, slug: djName.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 50) || 'dj', kind: 'dj' });
+      const safe = name.replace(/[<>&]/g, '');
+      const email_result = b.send_email
+        ? await maybeEmail(e, `ממשק הניהול של ${safe} מוכן`,
+          `<div dir="rtl" style="font-family:Arial,sans-serif;font-size:16px"><p>היי${adminName ? ` ${adminName.replace(/[<>&]/g, '')}` : ''},</p><p>ממשק הניהול של ${safe} מוכן. לחצו כדי לבחור סיסמה ולהיכנס:</p><p><a href="${link}" style="display:inline-block;background:#1f1f1f;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:bold">כניסה לממשק הניהול</a></p></div>`, name)
+        : { sent: false, reason: 'not_requested' };
+      return { company_id: co.id, slug, activation_link: link, email: email_result };
+    } catch (err) {
+      // no half-made company
+      await admin.from('companies').delete().eq('id', co.id);
+      throw err;
+    }
+  },
+
+  /** Platform owner: a new activation link for a company's admin (lost the first one). */
+  async company_admin_link(req, b) {
+    await requirePlatformAdmin(req);
+    const companyId = uuid(b.company_id, 'company_id')!;
+    const { data: m } = await admin.from('company_members').select('user_id').eq('company_id', companyId).eq('role', 'admin').order('created_at').limit(1).maybeSingle();
+    if (!m) throw new HttpError(404, 'no_admin');
+    const { data: u } = await admin.auth.admin.getUserById(m.user_id as string);
+    if (!u.user?.email) throw new HttpError(404, 'no_email');
+    const { link } = await activationLink(companyId, u.user.email, {});
+    return { activation_link: link, email: u.user.email };
   },
 
   async add_partner(req, b) {

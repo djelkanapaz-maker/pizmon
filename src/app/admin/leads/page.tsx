@@ -45,7 +45,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
 
   return (
     <div>
-      <PageHeader title={m.leads.title} sub={m.leads.sub} />
+      <PageHeader title={m.leads.title} sub={s.company.custom_domain ? fmt(m.leads.subDomain, { domain: s.company.custom_domain }) : m.leads.sub} />
       <VisitStats companyId={s.company.id} days={days} filter={filter} />
       <nav className="gutter mb-5 flex gap-2 flex-wrap" aria-label={m.common.filters}>
         {FILTERS.map((f) => (

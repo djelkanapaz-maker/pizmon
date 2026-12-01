@@ -1,17 +1,39 @@
+'use client';
 import Link from 'next/link';
 import { FLOW_LINES, LOGO, LOGO_LIGHT, PE_PATH, PE_STROKE, TAGLINE_HE, WAVE } from './pizmon-mark';
+import { useBrand } from './BrandContext';
+import type { Brand } from '@/core/brand';
 
-export const BRAND = process.env.NEXT_PUBLIC_BRAND_NAME ?? 'פסקול';
+export { PLATFORM_NAME as BRAND } from '@/core/brand';
 
-/** The פסקול logo (record, horn and wordmark). `size` is the logo height in px; `tagline` adds "הרגעים שלכם. המוזיקה שלנו." */
-export function BrandMark({ name = BRAND, href = '/', tagline = false, size = 26 }: { name?: string; href?: string; tagline?: boolean; size?: number }) {
+/**
+ * The logo: the company's own when it has one, else the פסקול logo (record, horn and wordmark).
+ * `size` is the logo height in px; `tagline` adds the company's tagline (פסקול: "הרגעים שלכם. המוזיקה שלנו.").
+ * `brand` overrides the page's brand (a shared page shows the couple's company).
+ */
+export function BrandMark({ name, href = '/', tagline = false, size = 26, brand: forced }: { name?: string; href?: string; tagline?: boolean; size?: number; brand?: Brand }) {
+  const ctx = useBrand();
+  const brand = forced ?? ctx;
   const h = Math.round(size * 1.7);
+  const label = brand.custom ? brand.name : name ?? brand.name;
+  if (brand.custom && brand.logo) {
+    return (
+      <Link href={href} className="inline-flex items-center gap-3 leading-none text-paper" aria-label={label} dir="rtl">
+        {/* eslint-disable @next/next/no-img-element -- the company's own logo, any size */}
+        <img src={brand.logo} alt={label} className="shrink-0 logo-for-light max-w-[220px] object-contain" style={{ height: h, width: 'auto' }} />
+        <img src={brand.logoDark ?? brand.logo} alt={label} className="shrink-0 logo-for-dark max-w-[220px] object-contain" loading="lazy" style={{ height: h, width: 'auto' }} />
+        {/* eslint-enable @next/next/no-img-element */}
+        {tagline && brand.tagline && <span className="text-[11px] font-bold tracking-[0.02em] text-paper-dim max-w-[9rem] leading-snug">{brand.tagline}</span>}
+      </Link>
+    );
+  }
+  const name_ = label;
   return (
-    <Link href={href} className="inline-flex items-center gap-3 leading-none text-paper" aria-label={name} dir="rtl">
+    <Link href={href} className="inline-flex items-center gap-3 leading-none text-paper" aria-label={name_} dir="rtl">
       {/* eslint-disable-next-line @next/next/no-img-element -- small static brand asset */}
-      <img src={h > 80 ? LOGO.src : LOGO.small} alt={name} width={Math.round(h * LOGO.ratio)} height={h} className="shrink-0 logo-for-light" style={{ height: h, width: 'auto' }} />
+      <img src={h > 80 ? LOGO.src : LOGO.small} alt={name_} width={Math.round(h * LOGO.ratio)} height={h} className="shrink-0 logo-for-light" style={{ height: h, width: 'auto' }} />
       {/* eslint-disable-next-line @next/next/no-img-element -- the light-toned logo, shown only in the dark skin */}
-      <img src={h > 80 ? LOGO_LIGHT.src : LOGO_LIGHT.small} alt={name} width={Math.round(h * LOGO.ratio)} height={h} className="shrink-0 logo-for-dark" loading="lazy" style={{ height: h, width: 'auto' }} />
+      <img src={h > 80 ? LOGO_LIGHT.src : LOGO_LIGHT.small} alt={name_} width={Math.round(h * LOGO.ratio)} height={h} className="shrink-0 logo-for-dark" loading="lazy" style={{ height: h, width: 'auto' }} />
       {tagline && <span className="text-[11px] font-bold tracking-[0.02em] text-paper-dim max-w-[9rem] leading-snug">{TAGLINE_HE}</span>}
     </Link>
   );

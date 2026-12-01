@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import { z } from 'zod';
 import { publicEnv } from '@/lib/env';
 import { fail, ok, type ActionResult } from '@/server/result';
+import { requestHost } from '@/server/brand';
 
 const optional = (max: number) => z.string().trim().max(max).optional().transform((v) => v || null);
 
@@ -49,7 +50,7 @@ export async function selfSignup(input: Record<string, unknown>): Promise<Action
         ...(process.env.SIGNUP_SECRET ? { 'x-signup-secret': process.env.SIGNUP_SECRET, 'x-client-ip': ip } : {}),
       },
       // signing up includes being contacted about the wedding (privacy policy), so there is no separate checkbox
-      body: JSON.stringify({ action: 'self_signup', ...parsed.data, no_date: undefined, contact_consent: true, source: parsed.data.source?.slice(0, 120) }),
+      body: JSON.stringify({ action: 'self_signup', host: await requestHost(), ...parsed.data, no_date: undefined, contact_consent: true, source: parsed.data.source?.slice(0, 120) }),
       cache: 'no-store',
     });
     const json = await r.json().catch(() => ({}));

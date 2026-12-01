@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { getSession } from '@/server/session';
 import { loadBriefDoc } from '@/server/brief-pdf/load';
 import { renderBriefPdf } from '@/server/brief-pdf/render';
+import { getBrand } from '@/server/brand';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -19,8 +20,9 @@ export async function GET(req: NextRequest) {
   const locale = req.nextUrl.searchParams.get('lang') === 'en' ? 'en' : s.locale;
   const doc = await loadBriefDoc(eventId, s.company.id, locale);
   if (!doc) return NextResponse.json({ error: 'not_found' }, { status: 404 });
-  const pdf = await renderBriefPdf(doc);
-  const name = `Paskol brief - ${doc.couple}.pdf`;
+  const brand = await getBrand();
+  const pdf = await renderBriefPdf(doc, brand);
+  const name = `${brand.custom ? brand.name : 'Paskol'} brief - ${doc.couple}.pdf`;
   return new NextResponse(Buffer.from(pdf), {
     headers: {
       'content-type': 'application/pdf',

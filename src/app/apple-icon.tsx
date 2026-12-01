@@ -1,13 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { ImageResponse } from 'next/og';
+import { brandIcon } from '@/server/brand-icon';
 
 export const size = { width: 180, height: 180 };
 export const contentType = 'image/png';
 
-/** פסקול app icon: the logo (record, horn and wordmark) on ivory. */
-export default function Icon() {
-  const src = `data:image/png;base64,${readFileSync(join(process.cwd(), 'public/brand/paskol-icon.png')).toString('base64')}`;
-  // eslint-disable-next-line @next/next/no-img-element -- rendered by ImageResponse, not the browser
-  return new ImageResponse(<img src={src} width={180} height={180} alt="" />, size);
+/** The home-screen icon of the company (see src/server/brand-icon.tsx). */
+export default function AppleIcon() {
+  return brandIcon(180);
 }

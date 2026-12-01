@@ -9,6 +9,8 @@ export type Company = {
   id: string; slug: string; brand_name: string; brand_tagline_he: string | null; brand_tagline_en: string | null;
   assignment_policy: 'company_assigned' | 'couple_selects'; couple_selection_requires_approval: boolean;
   default_locale: 'he' | 'en'; contact_email: string | null;
+  logo_url?: string | null; logo_dark_url?: string | null; icon_url?: string | null;
+  color_primary?: string | null; color_accent?: string | null; custom_domain?: string | null; app_url?: string | null;
 };
 
 export type SessionContext = {

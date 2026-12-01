@@ -7,6 +7,7 @@
  */
 import { useEffect, useState } from 'react';
 import { TAGLINE_HE, WORDMARK } from './pizmon-mark';
+import { useBrand } from './BrandContext';
 
 /** The logo in two layers: the record (spins) under the wordmark and horn. Made by scripts/brand/logo-layers.py. */
 const LAYERS = { record: '/brand/opening/record.webp', top: '/brand/opening/top.webp', recordLight: '/brand/opening/record-light.webp', topLight: '/brand/opening/top-light.webp' };
@@ -15,6 +16,7 @@ export const SPLASH_KEY = 'pizmon-splash';
 export const SPLASH_SCRIPT = `try{if(sessionStorage.getItem('${SPLASH_KEY}'))document.documentElement.dataset.splash='done'}catch(e){}`;
 
 export function Splash() {
+  const brand = useBrand();
   const [gone, setGone] = useState(false);
   useEffect(() => {
     // already played this session: CSS keeps it hidden
@@ -26,6 +28,20 @@ export function Splash() {
   }, []);
   if (gone) return null;
   const skip = () => { document.documentElement.dataset.splash = 'done'; setGone(true); };
+  if (brand.custom && brand.logo) {
+    // a company's own logo: it settles in, its tagline appears, then it lifts away
+    return (
+      <div className="splash" aria-hidden="true" onClick={skip}>
+        <div className="splash-center">
+          {/* eslint-disable @next/next/no-img-element -- the company's logo, shown before hydration */}
+          <img className="splash-custom logo-for-light" src={brand.logo} alt={brand.name} />
+          <img className="splash-custom logo-for-dark" src={brand.logoDark ?? brand.logo} alt="" />
+          {/* eslint-enable @next/next/no-img-element */}
+          {brand.tagline && <div className="splash-tag" dir="rtl">{brand.tagline}</div>}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="splash" aria-hidden="true" onClick={skip}>
       <div className="splash-center">

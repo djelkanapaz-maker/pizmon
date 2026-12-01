@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { supabaseServer } from '@/lib/supabase/server';
+import { visitorOrigin } from '@/lib/origin';
 
 const ALLOWED_NEXT = ['/activate', '/', '/home', '/dj', '/admin'];
 const TYPES: EmailOtpType[] = ['invite', 'recovery', 'magiclink', 'signup', 'email', 'email_change'];
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
   const next = safeNext(url.searchParams.get('next'));
 
   if (tokenHash && type) {
-    const dest = new URL('/activate/start', url.origin);
+    const dest = new URL('/activate/start', visitorOrigin(request));
     dest.searchParams.set('token_hash', tokenHash);
     dest.searchParams.set('type', type);
     dest.searchParams.set('next', next);
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
 
   // No token in the query: Supabase's own email link (implicit flow) puts the session in the #fragment, which
   // only the browser can read. Browsers keep the fragment across redirects, so hand over to a client page.
-  if (!code) return NextResponse.redirect(new URL(`/auth/recover?next=${encodeURIComponent(next)}`, url.origin));
+  if (!code) return NextResponse.redirect(new URL(`/auth/recover?next=${encodeURIComponent(next)}`, visitorOrigin(request)));
 
   // PKCE `code`: only the browser holding the code verifier can exchange it, so a preview can't burn it.
   let ok = false;
@@ -41,7 +42,7 @@ export async function GET(request: NextRequest) {
     const { error } = await db.auth.exchangeCodeForSession(code);
     ok = !error;
   }
-  return NextResponse.redirect(new URL(ok ? next : '/login?error=link', url.origin));
+  return NextResponse.redirect(new URL(ok ? next : '/login?error=link', visitorOrigin(request)));
 }
 
 export async function POST(request: NextRequest) {
@@ -62,5 +63,5 @@ export async function POST(request: NextRequest) {
     ok = !!data.user;
   }
   // 303 so the browser follows with a GET
-  return NextResponse.redirect(new URL(ok ? next : '/login?error=link', request.nextUrl.origin), 303);
+  return NextResponse.redirect(new URL(ok ? next : '/login?error=link', visitorOrigin(request)), 303);
 }
