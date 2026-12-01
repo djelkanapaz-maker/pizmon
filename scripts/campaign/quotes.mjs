@@ -161,7 +161,7 @@ li::before{content:'';position:absolute;inset-inline-start:0;top:1.9mm;width:2mm
   <div class="body">
     <p class="lead">${esc(p.lead)}</p>
     <div class="price">
-      <div class="main"><div class="label">מחיר השקה חודשי</div><div class="num">${p.price}<small>₪</small></div><div class="per">לחודש + מע״מ</div></div>
+      <div class="main"><div class="label">מחיר השקה חודשי</div><div class="num">${p.price}<small>₪</small></div><div class="per">לחודש + מע״מ · התחייבות ל-3 חודשים</div></div>
       <div class="stats">
         <div class="stat"><i>מחיר שנתי (12 חודשים ראשונים)</i><b>${p.year} ₪ + מע״מ</b></div>
         <div class="stat"><i>עלות לחתונה</i><b>${p.perWedding} ₪</b></div>
@@ -169,7 +169,7 @@ li::before{content:'';position:absolute;inset-inline-start:0;top:1.9mm;width:2mm
         <div class="stat"><i>משתמשי דיג׳יי</i><b>${p.djs}</b></div>
       </div>
     </div>
-    <p class="launch"><b>מחירי השקה</b> · המחירים תקפים ל-12 החודשים הראשונים בלבד.</p>
+    <p class="launch"><b>מחירי השקה</b> · המחירים תקפים ל-12 החודשים הראשונים בלבד, בהתחייבות ל-3 חודשים.</p>
     ${p.setup ? `<div class="setup"><div><i>עלות הטמעה חד פעמית</i><b>${p.setup.price} ₪ + מע״מ</b></div><p>${esc(p.setup.text)}</p></div>` : ''}
     ${p.setup ? '' : features(p)}
   </div>
@@ -191,7 +191,7 @@ li::before{content:'';position:absolute;inset-inline-start:0;top:1.9mm;width:2mm
 <section class="page">
   <div class="body" style="padding-top:14mm">
     <h2 style="margin-top:0">תנאים</h2>` : '<h2>תנאים</h2>'}
-    <p class="terms">המחירים הם מחירי השקה, ותקפים ל-12 החודשים הראשונים בלבד. המחירים אינם כוללים מע״מ. החיוב חודשי.${p.setup ? ' עלות ההטמעה משולמת פעם אחת. רכישת דומיין עבור האפליקציה, אם החברה תבחר בכך, כרוכה בעלות נוספת.' : ''} השימוש באפליקציה כפוף לתנאי השימוש ולמדיניות הפרטיות שבאתר paskol.app. כל הזכויות באפליקציה, בעיצוב ובתוכן שמורות לאלקנה פז.</p>
+    <p class="terms">המחירים הם מחירי השקה, ותקפים ל-12 החודשים הראשונים בלבד. המחיר הוא בהתחייבות לתקופה מינימלית של 3 חודשים. המחירים אינם כוללים מע״מ. החיוב חודשי.${p.setup ? ' עלות ההטמעה משולמת פעם אחת. רכישת דומיין עבור האפליקציה, אם החברה תבחר בכך, כרוכה בעלות נוספת.' : ''} השימוש באפליקציה כפוף לתנאי השימוש ולמדיניות הפרטיות שבאתר paskol.app. כל הזכויות באפליקציה, בעיצוב ובתוכן שמורות לאלקנה פז.</p>
     <h2>אישור ההסכם</h2>
     <div class="sign">
       <div class="box"><h3>הלקוח</h3>
