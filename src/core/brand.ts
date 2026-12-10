@@ -72,7 +72,9 @@ export function brandCss(b: Pick<Brand, 'primary' | 'accent'>): string {
     dark.push(`--color-ember:${D}`, `--color-ember-deep:${mix(D, '#000000', 0.3)}`, `--color-champagne:${D}`,
       `--color-crimson:${mix(D, '#ffffff', 0.2)}`, `--color-crimson-deep:${mix(D, '#ffffff', 0.45)}`, `--color-gold:${mix(D, '#ffffff', 0.55)}`,
       `--violet-3d:linear-gradient(180deg,${mix(D, '#ffffff', 0.25)} 0%,${D} 48%,${mix(D, '#000000', 0.3)} 100%)`,
-      `--violet-3d-soft:linear-gradient(180deg,${mix(D, '#000000', 0.6)} 0%,${mix(D, '#000000', 0.72)} 100%)`);
+      `--violet-3d-soft:linear-gradient(180deg,${mix(D, '#000000', 0.6)} 0%,${mix(D, '#000000', 0.72)} 100%)`,
+      `--glow:${rgb(D).join(' ')}`, `--poster:${mix(D, '#000000', 0.35)}`, `--pill-line:${mix(D, '#000000', 0.55)}`,
+      `--cover-a:${mix(D, '#000000', 0.45)}`, `--cover-b:${mix(D, '#000000', 0.8)}`, `--cover-ink:${mix(D, '#ffffff', 0.7)}`, `--cover-ring:${mix(D, '#ffffff', 0.45)}`);
   }
   return `:root{${light.join(';')}}${dark.length ? `:root[data-skin='dark']{${dark.join(';')}}` : ''}`;
 }

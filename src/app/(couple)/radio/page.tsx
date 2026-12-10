@@ -9,6 +9,7 @@ import { IconExternal } from '@/components/icons';
 export default async function RadioPage() {
   const s = await requireCouple();
   const { m } = await getI18n();
+  const brand = await getBrand();
   const db = await supabaseServer();
   const { data: station } = await db.from('radio_stations').select('id, name, description, mode, stream_url').eq('company_id', s.company.id).eq('is_primary', true).maybeSingle();
   const { data: content } = await db.from('content_items').select('id, kind, title, description, media_url, external_url, duration_seconds, genre_tags, is_demo, is_featured, creator:djs(display_name)').eq('company_id', s.company.id).eq('status', 'published').order('published_at', { ascending: false }).limit(40);
@@ -19,7 +20,7 @@ export default async function RadioPage() {
 
   return (
     <div>
-      <PageHeader title={m.radio.title} sub={m.radio.sub} />
+      <PageHeader title={m.radio.title} sub={brand.custom ? m.radio.subBrand.replace('{brand}', brand.name) : m.radio.sub} />
       <section className="gutter">
         <div className="rounded-[22px] bg-paper text-ink p-5 md:p-8 shadow-[var(--shadow-hard)] relative overflow-hidden">
           <span aria-hidden className="absolute -end-10 -top-10 size-48 rounded-full border-[14px] border-ink/10" />
@@ -42,7 +43,7 @@ export default async function RadioPage() {
 
       {featured.length > 0 && (
         <section className="mt-10">
-          <SectionHeader title={(await getBrand()).custom ? m.home.featuredMixesBrand : m.home.featuredMixes} />
+          <SectionHeader title={brand.custom ? m.home.featuredMixesBrand : m.home.featuredMixes} />
           <div className="scroll-x pb-2">
             {featured.map((c) => (
               <div key={c.id} className="w-56 card p-3 flex flex-col gap-3">

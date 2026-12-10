@@ -162,7 +162,7 @@ export const en = {
     savedEmpty: 'Nothing saved yet.',
   },
   radio: {
-    title: 'Radio', sub: 'Sets, shows and mixes by Elkana Paz', listen: 'Listen', live: 'LIVE', demo: 'DEMO STREAM', off: 'Off air',
+    title: 'Radio', sub: 'Sets, shows and mixes by Elkana Paz', subBrand: 'Sets, shows and mixes by {brand}', listen: 'Listen', live: 'LIVE', demo: 'DEMO STREAM', off: 'Off air',
     demoNote: 'Demo mode: an original placeholder loop, not a live broadcast.', offNote: 'The radio is not broadcasting right now.',
     schedule: 'Schedule', noSchedule: 'No shows scheduled.', mixes: 'Mixes & sets', noMixes: 'No mixes published yet.',
     hostedBy: 'with {dj}', streamError: 'The stream couldn’t be reached.', reconnecting: 'Reconnecting…', backgroundNote: 'On phones, playback may stop when the screen locks.',
@@ -184,7 +184,7 @@ export const en = {
   player: {
     tapSpotify: 'On iPhone: tap ▶ in the player to start', nowPlaying: 'Now playing', loading: 'Loading…', error: 'Playback failed', volume: 'Volume', close: 'Stop', play: 'Play', pause: 'Pause' },
   skin: {
-    title: 'App look', light: 'Light', dark: 'Dark', lightHint: 'Warm ivory, the classic look', darkHint: 'Black, white text, violet buttons',
+    title: 'App look', light: 'Light', dark: 'Dark', lightHint: 'Warm ivory, the classic look', darkHint: 'Black, white text, violet buttons', darkHintBrand: 'Black, white text, buttons in the brand colour',
     askTitle: 'How would you like the app to look?', askBody: 'You can change this any time in your profile.', profileHint: 'Saved to your account, so it follows you to every device.', staffTitle: 'Admin look', staffHint: 'Saved to your account and only changes your view. You can also switch it from the side menu.',
   },
   profile: {
