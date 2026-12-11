@@ -10,8 +10,10 @@ const ENV_APP_URL = Deno.env.get('APP_URL');
 
 /** Activation links point at the company's configured app URL (companies.app_url), else the APP_URL secret. */
 async function appUrlFor(companyId: string) {
-  const { data } = await admin.from('companies').select('app_url').eq('id', companyId).maybeSingle();
-  return ((data?.app_url as string | null) ?? ENV_APP_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+  const { data } = await admin.from('companies').select('app_url, custom_domain').eq('id', companyId).maybeSingle();
+  // a company on its own web address gets its links there too
+  const own = data?.custom_domain ? `https://${data.custom_domain as string}` : null;
+  return ((data?.app_url as string | null) ?? own ?? ENV_APP_URL ?? 'http://localhost:3000').replace(/\/$/, '');
 }
 /** The name a company's emails go out under: its own brand when it has one (its own logo), else פסקול. */
 async function brandNameFor(companyId: string) {
@@ -149,8 +151,23 @@ async function removeCoupleLogin(companyId: string, userId: string) {
   return true;
 }
 
-const inviteHtml = (name: string, link: string) =>
-  `<p>Hi ${name.replace(/[<>&]/g, '')},</p><p>Your wedding music workspace is ready. Activate your account:</p><p><a href="${link}">${link}</a></p>`;
+/** The account-activation email, in the couple's language and under the company's own name. */
+function inviteMail(name: string, link: string, brand: string, en: boolean, staff = false) {
+  const n = name.replace(/[<>&]/g, '');
+  const b = brand.replace(/[<>&]/g, '');
+  const subject = en ? (staff ? `Your ${b} account` : `Your wedding music space at ${b} is ready`) : (staff ? `החשבון שלכם ב${b}` : `סביבת המוזיקה של החתונה שלכם ב${b} מוכנה`);
+  const hi = n ? (en ? `Hi ${n},` : `היי ${n},`) : (en ? 'Hi,' : 'היי,');
+  const body = en
+    ? (staff ? 'Here is your link to sign in and choose a password.' : 'Everything for planning the music of your wedding is waiting for you: songs for every moment, the music library, and your DJ. Choose a password to get started.')
+    : (staff ? 'זה הקישור שלכם לכניסה ולבחירת סיסמה.' : 'כל מה שצריך כדי לתכנן את המוזיקה של החתונה מחכה לכם: שיר לכל רגע, מאגר המוזיקה והדיג׳יי שלכם. בחרו סיסמה ומתחילים.');
+  const cta = en ? 'Activate my account' : 'הפעלת החשבון';
+  const html = `<div dir="${en ? 'ltr' : 'rtl'}" style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#1f1f1f;max-width:520px">
+<p>${hi}</p><p>${body}</p>
+<p style="margin:28px 0"><a href="${link}" style="background:#1f1f1f;color:#ffffff;text-decoration:none;padding:12px 26px;border-radius:999px;display:inline-block;font-weight:bold">${cta}</a></p>
+<p style="font-size:13px;color:#777">${en ? 'If the button doesn’t work, copy this link:' : 'אם הכפתור לא עובד, העתיקו את הקישור:'}<br><a href="${link}" style="color:#777;word-break:break-all">${link}</a></p>
+<p>${b}</p></div>`;
+  return { subject, html };
+}
 
 /** self_signup attempts per client IP in the last hour (per function instance; a light brake on abuse). */
 const signupHits = new Map<string, number[]>();
@@ -237,7 +254,9 @@ const actions: Record<string, (req: Request, b: Body) => Promise<unknown>> = {
       }
       await admin.from('activity_events').insert({ company_id: companyId, event_id: ev.id, actor_id: user.id,
         type: 'couple_created', entity_type: 'wedding_event', entity_id: ev.id, staff_only: true, payload: {} });
-      const email_result = b.send_email ? await maybeEmail(e, 'Your wedding music workspace', inviteHtml(p1, link)) : { sent: false, reason: 'not_requested' };
+      const brand = await brandNameFor(companyId);
+      const mail = inviteMail(p1, link, brand, b.locale === 'en');
+      const email_result = b.send_email ? await maybeEmail(e, mail.subject, mail.html, brand) : { sent: false, reason: 'not_requested' };
       return { event_id: ev.id, user_id: userId, activation_link: link, assignment, email: email_result };
     } catch (err) {
       // keep the system consistent: no orphan event without a login
@@ -523,7 +542,9 @@ const actions: Record<string, (req: Request, b: Body) => Promise<unknown>> = {
     await requireAdmin(req, companyId);
     if (!e) throw new HttpError(404, 'no_email');
     const { link, type } = await activationLink(companyId, e, {});
-    const email_result = b.send_email ? await maybeEmail(e, 'Your account link', inviteHtml('', link)) : { sent: false, reason: 'not_requested' };
+    const brand = await brandNameFor(companyId);
+    const mail = inviteMail('', link, brand, false, !!djId);
+    const email_result = b.send_email ? await maybeEmail(e, mail.subject, mail.html, brand) : { sent: false, reason: 'not_requested' };
     return { activation_link: link, type, email: email_result };
   },
 
