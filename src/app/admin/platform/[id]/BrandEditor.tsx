@@ -9,7 +9,7 @@ import { mix } from '@/core/brand';
 
 export type BrandValues = {
   brand_name: string; brand_tagline_he: string | null; logo_url: string | null; logo_dark_url: string | null; icon_url: string | null;
-  color_primary: string | null; color_accent: string | null; custom_domain: string | null;
+  color_primary: string | null; color_accent: string | null; custom_domain: string | null; default_skin: 'light' | 'dark' | null;
 };
 type Kind = 'logo' | 'logo-dark' | 'icon';
 const KEY: Record<Kind, 'logo_url' | 'logo_dark_url' | 'icon_url'> = { logo: 'logo_url', 'logo-dark': 'logo_dark_url', icon: 'icon_url' };
@@ -47,7 +47,7 @@ export function BrandEditor({ companyId, initial }: { companyId: string; initial
       e.preventDefault(); setError(null);
       start(async () => {
         const r = await platformUpdateBrand(companyId, { ...v, brand_tagline_he: v.brand_tagline_he ?? '', logo_url: v.logo_url ?? '', logo_dark_url: v.logo_dark_url ?? '',
-          icon_url: v.icon_url ?? '', color_primary: v.color_primary ?? '', color_accent: v.color_accent ?? '', custom_domain: v.custom_domain ?? '' });
+          icon_url: v.icon_url ?? '', color_primary: v.color_primary ?? '', color_accent: v.color_accent ?? '', custom_domain: v.custom_domain ?? '', default_skin: v.default_skin ?? 'light' });
         if (r.ok) toast(P.saved, 'ok'); else setError(errText(r.fields?.custom_domain ? 'validation' : r.error));
       });
     }}>
@@ -65,6 +65,18 @@ export function BrandEditor({ companyId, initial }: { companyId: string; initial
           <ColorField id="b-primary" label={P.primary} hint={P.primaryHint} value={v.color_primary} fallback="#1f1f1f" onChange={(c) => set('color_primary', c)} />
           <ColorField id="b-accent" label={P.accent} hint={P.accentHint} value={v.color_accent} fallback="#d7c3a6" onChange={(c) => set('color_accent', c)} />
         </div>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="label mb-2">{P.defaultSkin}</legend>
+          <div className="flex gap-2" role="radiogroup">
+            {(['light', 'dark'] as const).map((k) => (
+              <button key={k} type="button" role="radio" aria-checked={(v.default_skin ?? 'light') === k} onClick={() => set('default_skin', k)}
+                className={`rounded-full border px-5 py-2 text-sm font-bold ${(v.default_skin ?? 'light') === k ? 'bg-ember text-ink border-transparent' : 'border-line'}`}>
+                {m.skin[k]}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-paper-dim">{P.defaultSkinHint}</p>
+        </fieldset>
       </section>
 
       <section className="card p-5 flex flex-col gap-3" aria-labelledby="b-prev">

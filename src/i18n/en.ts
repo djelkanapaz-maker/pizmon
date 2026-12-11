@@ -340,6 +340,7 @@ export const en = {
     upload: 'Upload a file', orUrl: 'or an image address', remove: 'Remove',
     primary: 'Primary colour', primaryHint: 'Buttons and selections. Pick a dark colour: the text on it is light.',
     accent: 'Accent colour', accentHint: 'Highlights, chips and shadows. In the dark look it is also the button colour.',
+    defaultSkin: 'Starting look', defaultSkinHint: 'Couples and the company’s staff start in this look; anyone can switch in their profile.',
     tagline: 'Tagline', preview: 'Preview', previewBtn: 'Sample button', previewChip: 'Highlight',
     domain: 'Its own web address (optional)', domainPh: 'music.example.com', domainHint: 'On this address couples see the company’s brand from the sign-in page, and can sign up straight to it.',
     dnsTitle: 'To make the address work:', dnsSub: 'At the domain provider, a CNAME record for {host} pointing to cname.vercel-dns.com',

@@ -41,6 +41,7 @@ const brandInput = z.object({
   logo_url: url, logo_dark_url: url, icon_url: url,
   color_primary: hex, color_accent: hex,
   custom_domain: host,
+  default_skin: z.enum(['light', 'dark']).optional(),
 });
 
 /** Platform owner: a company's logo, colours, name and web address. */

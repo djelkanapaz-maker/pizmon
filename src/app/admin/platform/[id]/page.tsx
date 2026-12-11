@@ -14,7 +14,7 @@ export default async function CompanyBrandPage({ params }: { params: Promise<{ i
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { m } = await getI18n();
   const { data: c } = await (await supabaseServer()).from('companies')
-    .select('id, slug, brand_name, brand_tagline_he, logo_url, logo_dark_url, icon_url, color_primary, color_accent, custom_domain').eq('id', id).maybeSingle();
+    .select('id, slug, brand_name, brand_tagline_he, logo_url, logo_dark_url, icon_url, color_primary, color_accent, custom_domain, default_skin').eq('id', id).maybeSingle();
   if (!c) notFound();
   return (
     <div>

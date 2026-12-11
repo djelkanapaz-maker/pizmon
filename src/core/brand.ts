@@ -11,6 +11,8 @@ export type Brand = {
   icon: string | null;
   primary: string | null;
   accent: string | null;
+  /** the look a new user starts with (they can still switch) */
+  skin: 'light' | 'dark';
   /** true when the company has its own logo (the פסקול marks and landing page are not shown) */
   custom: boolean;
 };
@@ -19,13 +21,13 @@ export const PLATFORM_NAME = process.env.NEXT_PUBLIC_BRAND_NAME ?? 'פסקול';
 export const PLATFORM_SLUG = 'pizmon';
 
 export const DEFAULT_BRAND: Brand = {
-  companyId: null, name: PLATFORM_NAME, tagline: null, logo: null, logoDark: null, icon: null, primary: null, accent: null, custom: false,
+  companyId: null, name: PLATFORM_NAME, tagline: null, logo: null, logoDark: null, icon: null, primary: null, accent: null, skin: 'light', custom: false,
 };
 
 type CompanyBrandRow = {
   id: string; slug?: string; brand_name: string; brand_tagline_he?: string | null;
   logo_url?: string | null; logo_dark_url?: string | null; icon_url?: string | null;
-  color_primary?: string | null; color_accent?: string | null;
+  color_primary?: string | null; color_accent?: string | null; default_skin?: string | null;
 };
 
 export function brandFromCompany(c: CompanyBrandRow | null | undefined): Brand {
@@ -41,6 +43,7 @@ export function brandFromCompany(c: CompanyBrandRow | null | undefined): Brand {
     icon: c.icon_url ?? null,
     primary: c.color_primary ?? null,
     accent: c.color_accent ?? null,
+    skin: c.default_skin === 'dark' ? 'dark' : 'light',
     custom,
   };
 }

@@ -342,6 +342,7 @@ export const he: Messages = {
     upload: 'העלאת קובץ', orUrl: 'או כתובת של תמונה', remove: 'הסרה',
     primary: 'צבע ראשי', primaryHint: 'כפתורים ובחירות. כדאי צבע כהה, כי הטקסט עליו בהיר.',
     accent: 'צבע הדגשה', accentHint: 'הדגשות, תגיות וצללים. במצב כהה הוא גם צבע הכפתורים.',
+    defaultSkin: 'המראה שמתחילים בו', defaultSkinHint: 'הזוגות וצוות החברה נכנסים במראה הזה, וכל אחד יכול להחליף בפרופיל.',
     tagline: 'סלוגן', preview: 'תצוגה מקדימה', previewBtn: 'כפתור לדוגמה', previewChip: 'הדגשה',
     domain: 'כתובת אתר משלה (לא חובה)', domainPh: 'music.example.co.il', domainHint: 'בכתובת הזאת הזוגות יראו את המיתוג של החברה כבר בדף הכניסה, ויוכלו להירשם ישירות אליה.',
     dnsTitle: 'כדי שהכתובת תעבוד:', dnsSub: 'אצל ספק הדומיין, רשומת CNAME לכתובת {host} שמצביעה ל-cname.vercel-dns.com',

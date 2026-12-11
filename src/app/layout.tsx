@@ -14,7 +14,8 @@ import { getBrand } from '@/server/brand';
 import { brandCss } from '@/core/brand';
 import { BrandProvider } from '@/components/BrandContext';
 
-const skinOf = async () => { const v = (await cookies()).get(SKIN_COOKIE)?.value; return isSkin(v) ? v : 'light'; };
+// the look picked on this device, else the one the company starts everyone with
+const skinOf = async () => { const v = (await cookies()).get(SKIN_COOKIE)?.value; return isSkin(v) ? v : (await getBrand()).skin; };
 
 export async function generateMetadata(): Promise<Metadata> {
   const BRAND = (await getBrand()).name;

@@ -1,3 +1,4 @@
+import { getBrand } from '@/server/brand';
 import { requireCouple } from '@/server/session';
 import { supabaseServer } from '@/lib/supabase/server';
 import { DJ_SELECT, getActiveAssignment, getEvent, type Dj } from '@/server/queries';
@@ -6,6 +7,7 @@ import { OnboardingFlow } from './OnboardingFlow';
 export const metadata = { title: 'Welcome' };
 
 export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ step?: string }> }) {
+  const look = await getBrand();
   const s = await requireCouple();
   const sp = await searchParams;
   const db = await supabaseServer();
@@ -29,7 +31,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
       policy={s.company.assignment_policy}
       brand={s.company.brand_name}
       selfService={event.signup_source === 'self' && !assignment}
-      skin={s.skin}
+      skin={s.skin ?? (look.custom && look.skin === 'dark' ? 'dark' : null)}
     />
   );
 }

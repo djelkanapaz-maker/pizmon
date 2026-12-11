@@ -6,6 +6,7 @@ import { LocaleSwitch } from '@/components/LocaleSwitch';
 import { ProfileName } from './ProfileName';
 import { AccountDeletion } from '@/components/AccountDeletion';
 import { SkinPicker } from '@/components/SkinPicker';
+import { getBrand } from '@/server/brand';
 import { InstallApp } from '@/components/InstallApp';
 
 export default async function ProfilePage() {
@@ -27,7 +28,7 @@ export default async function ProfilePage() {
         </section>
         <section className="card p-5 flex flex-col gap-3">
           <p className="label">{m.skin.title}</p>
-          <SkinPicker value={s.skin ?? 'light'} />
+          <SkinPicker value={s.skin ?? (await getBrand()).skin} />
           <p className="text-sm text-paper-dim">{m.skin.profileHint}</p>
         </section>
         <section className="card p-5 flex flex-col gap-3">

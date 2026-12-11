@@ -4,6 +4,7 @@ import { getI18n } from '@/i18n/server';
 import { PageHeader } from '@/components/ui';
 import { SettingsForm, type Settings } from './SettingsForm';
 import { SkinPicker } from '@/components/SkinPicker';
+import { getBrand } from '@/server/brand';
 
 export default async function SettingsAdmin() {
   const s = await requireRole('admin');
@@ -21,7 +22,7 @@ export default async function SettingsAdmin() {
         <section className="card p-5 sm:p-6" aria-labelledby="skin-title">
           <h2 id="skin-title" className="text-lg font-bold">{m.skin.staffTitle}</h2>
           <p className="text-sm text-paper-dim mt-1 mb-4">{m.skin.staffHint}</p>
-          <div className="max-w-md"><SkinPicker value={s.skin ?? 'light'} /></div>
+          <div className="max-w-md"><SkinPicker value={s.skin ?? (await getBrand()).skin} /></div>
         </section>
         <SettingsForm settings={settings} />
       </div>

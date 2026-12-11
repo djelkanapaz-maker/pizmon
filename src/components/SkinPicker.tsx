@@ -81,12 +81,15 @@ export function SkinSync({ skin }: { skin: Skin | null }) {
   const [ask, setAsk] = useState(false);
   const [picked, setPicked] = useState(false);
   // closed without choosing: stay on the original look, and don't ask again
-  const close = () => { setAsk(false); if (!picked) void setSkin('light'); };
+  const brand = useBrand();
+  const close = () => { setAsk(false); if (!picked) void setSkin(brand.skin); };
   useEffect(() => {
     if (skin && document.documentElement.dataset.skin !== skin) applySkin(skin);
+    // a company that set its own look: start there without asking (the profile can still change it)
+    else if (!skin && brand.custom && brand.skin === 'dark') void setSkin('dark');
     // eslint-disable-next-line react-hooks/set-state-in-effect -- shown once, after the first paint
-    if (!skin) setAsk(true);
-  }, [skin]);
+    else if (!skin) setAsk(true);
+  }, [skin, brand.custom, brand.skin]);
   if (!ask) return null;
   return (
     <Sheet open onClose={close} title={m.skin.askTitle}>
