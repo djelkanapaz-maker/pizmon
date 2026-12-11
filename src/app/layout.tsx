@@ -7,6 +7,7 @@ import { AudioProvider } from '@/components/audio/AudioProvider';
 import { SpotifyPlayerProvider } from '@/components/audio/SpotifyPlayer';
 import { ToastProvider } from '@/components/overlay';
 import { Splash, SPLASH_SCRIPT } from '@/components/Splash';
+import { INSTALL_SCRIPT } from '@/components/InstallApp';
 import { cookies } from 'next/headers';
 import { isSkin, SKIN_COOKIE, SKIN_THEME_COLOR } from '@/core/skin';
 import { getBrand } from '@/server/brand';
@@ -44,6 +45,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         {css && <style dangerouslySetInnerHTML={{ __html: css }} />}
         {/* before the splash is parsed: skip it if it already played in this session */}
         <script dangerouslySetInnerHTML={{ __html: SPLASH_SCRIPT }} />
+        {/* keeps the browser's one-time install offer for our own "add to home screen" button */}
+        <script dangerouslySetInnerHTML={{ __html: INSTALL_SCRIPT }} />
         <BrandProvider brand={brand}>
         <Splash />
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-[70] focus:bg-paper focus:text-ink focus:px-4 focus:py-2 focus:rounded-full">{m.nav.skip}</a>

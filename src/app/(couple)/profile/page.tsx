@@ -6,6 +6,7 @@ import { LocaleSwitch } from '@/components/LocaleSwitch';
 import { ProfileName } from './ProfileName';
 import { AccountDeletion } from '@/components/AccountDeletion';
 import { SkinPicker } from '@/components/SkinPicker';
+import { InstallApp } from '@/components/InstallApp';
 
 export default async function ProfilePage() {
   const s = await requireCouple();
@@ -29,9 +30,9 @@ export default async function ProfilePage() {
           <SkinPicker value={s.skin ?? 'light'} />
           <p className="text-sm text-paper-dim">{m.skin.profileHint}</p>
         </section>
-        <section className="card p-5 flex flex-col gap-2">
+        <section className="card p-5 flex flex-col gap-3">
           <p className="label">{m.profile.install}</p>
-          <p className="text-sm text-paper-dim">{m.profile.installHint}</p>
+          <InstallApp />
         </section>
         <AccountDeletion />
         <form action="/auth/signout" method="post"><Button variant="secondary" full>{m.common.signOut}</Button></form>

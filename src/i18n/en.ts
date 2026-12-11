@@ -183,6 +183,20 @@ export const en = {
   },
   player: {
     tapSpotify: 'On iPhone: tap ▶ in the player to start', nowPlaying: 'Now playing', loading: 'Loading…', error: 'Playback failed', volume: 'Volume', close: 'Stop', play: 'Play', pause: 'Pause' },
+  install: {
+    body: 'Open the app with one tap from your home screen, like any other app.',
+    button: 'Add to home screen',
+    installed: 'The app is already on your home screen.',
+    ios1: 'Tap the Share button (at the bottom in Safari, at the top in Chrome)',
+    ios2: 'Scroll down and choose “Add to Home Screen”',
+    ios3: 'Tap “Add” at the top. Done, the icon is on your home screen.',
+    iosNote: 'On iPhone, Apple doesn’t let websites add themselves, so these three steps are needed once.',
+    and1: 'Open the browser menu (the three dots)',
+    and2: 'Choose “Install app” or “Add to Home screen”',
+    and3: 'Confirm, and the icon appears on your home screen.',
+    inApp: 'You opened this link inside another app. Open it in your browser (Safari or Chrome) first.',
+    done: 'Got it',
+  },
   skin: {
     title: 'App look', light: 'Light', dark: 'Dark', lightHint: 'Warm ivory, the classic look', darkHint: 'Black, white text, violet buttons', darkHintBrand: 'Black, white text, buttons in the brand colour',
     askTitle: 'How would you like the app to look?', askBody: 'You can change this any time in your profile.', profileHint: 'Saved to your account, so it follows you to every device.', staffTitle: 'Admin look', staffHint: 'Saved to your account and only changes your view. You can also switch it from the side menu.',
