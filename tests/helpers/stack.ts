@@ -40,9 +40,16 @@ export async function fn(action: string, body: Record<string, unknown>, token?: 
   return { status: r.status, body: await r.json() };
 }
 
-/** Follow an activation link the way /auth/confirm + /activate do, and set a password. */
+/** Follow an activation link the way /activate/start does: choose a password with it, then sign in. */
 export async function activate(link: string, password = TEST_PASSWORD): Promise<SupabaseClient> {
   const u = new URL(link);
+  const t = u.searchParams.get('t');
+  if (t) {
+    // each test "visitor" from its own address, so the per-IP brake doesn't trip over a whole test run
+    const r = await fn('activation_redeem', { t, password }, undefined, { 'x-forwarded-for': `10.${randomUUID().split('-')[1].match(/../g)!.map((h) => parseInt(h, 16)).join('.')}.1` });
+    if (r.body.state !== 'done') throw new Error(`activation_redeem: ${JSON.stringify(r.body)}`);
+    return signIn(r.body.email as string, password);
+  }
   const client = anonClient();
   const { error } = await client.auth.verifyOtp({ token_hash: u.searchParams.get('token_hash')!, type: u.searchParams.get('type') as 'invite' });
   if (error) throw error;

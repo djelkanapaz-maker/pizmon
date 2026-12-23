@@ -4,13 +4,13 @@ import { useI18n } from '@/i18n/client';
 import { Badge, Button } from './ui';
 import { IconCopy } from './icons';
 
-/** One-time activation link for the admin to hand over (e.g. via WhatsApp). */
-export function ActivationLinkBox({ link, emailSent }: { link: string; emailSent?: boolean }) {
+/** Activation link (valid until a password is chosen with it) for the admin to hand over (e.g. via WhatsApp). */
+export function ActivationLinkBox({ link, emailSent, who }: { link: string; emailSent?: boolean; who?: string | null }) {
   const { m } = useI18n();
   const [copied, setCopied] = useState(false);
   return (
     <div className="card p-4 border-gold/60 flex flex-col gap-3">
-      <p className="label">{m.admin.activationLink}</p>
+      <p className="label">{m.admin.activationLink}{who ? ` · ${who}` : ''}</p>
       <p className="text-sm text-paper-dim">{m.admin.activationHint}</p>
       <code className="block break-all text-xs bg-ink-3 rounded-[10px] p-3" dir="ltr">{link}</code>
       <div className="flex items-center gap-2 flex-wrap">

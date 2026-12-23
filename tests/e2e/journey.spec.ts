@@ -39,7 +39,7 @@ test('admin → couple → DJ end-to-end journey', async ({ browser }) => {
   await admin.locator('#n-v').fill('גן אירועים לדוגמה');
   await admin.getByRole('dialog').locator('button[type=submit]').click();
   const linkEl = admin.getByRole('dialog').locator('code');
-  await expect(linkEl).toContainText('/auth/confirm?token_hash=');
+  await expect(linkEl).toContainText('/activate/start?t=');
   const activation = (await linkEl.textContent())!.trim();
   await shot(admin, '01-admin-couple-created');
   await admin.getByRole('button', { name: 'פתיחת סביבת העבודה' }).click();
@@ -50,10 +50,8 @@ test('admin → couple → DJ end-to-end journey', async ({ browser }) => {
   const coupleCtx = await browser.newContext({ ...test.info().project.use, locale: 'he-IL' });
   const couple = await coupleCtx.newPage();
   await couple.goto(activation); await settle(couple);
-  // the link lands on a confirm page first (so link previews can't burn the one-time token)
-  await couple.waitForURL('**/activate/start?**');
-  await couple.getByRole('button', { name: 'המשך לבחירת סיסמה' }).click();
-  await couple.waitForURL('**/activate'); await settle(couple);
+  // the link opens straight on the password form (it doesn't expire; it's spent only when a password is chosen)
+  await couple.waitForURL('**/activate/start?**'); await settle(couple);
   await shot(couple, '02-activate');
   await couple.locator('#password').fill(TEST_PASSWORD);
   await couple.locator('#confirm').fill(TEST_PASSWORD);

@@ -24,6 +24,7 @@ const coupleInput = z.object({
   partner_one_name: z.string().trim().min(1).max(80),
   partner_two_name: z.string().trim().max(80).optional(),
   email: z.email().max(254),
+  email2: z.email().max(254).optional().or(z.literal('')),
   wedding_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal('')),
   venue_name: z.string().trim().max(120).optional(),
   venue_city: z.string().trim().max(80).optional(),
@@ -33,16 +34,17 @@ const coupleInput = z.object({
   send_email: z.boolean().default(false),
 });
 
-export async function adminCreateCouple(input: unknown): Promise<ActionResult<{ eventId: string; link: string; emailSent: boolean }>> {
+export async function adminCreateCouple(input: unknown): Promise<ActionResult<{ eventId: string; link: string; emailSent: boolean; link2: string | null; emailSent2: boolean }>> {
   const c = await adminCtx(); if (!c) return fail('admin_only');
   const p = coupleInput.safeParse(input);
   if (!p.success) return fail('validation', Object.fromEntries(p.error.issues.map((i) => [String(i.path[0]), i.code])));
-  const r = await callAdminFn<{ event_id: string; activation_link: string; email: { sent: boolean } }>('create_couple', {
-    ...p.data, company_id: c.s.company.id, wedding_date: p.data.wedding_date || null, guest_count: p.data.guest_count || null, dj_id: p.data.dj_id || null,
+  const r = await callAdminFn<{ event_id: string; activation_link: string; email: { sent: boolean }; activation_link_2: string | null; email_2: { sent: boolean } | null }>('create_couple', {
+    ...p.data, email2: p.data.email2 || null, company_id: c.s.company.id, wedding_date: p.data.wedding_date || null, guest_count: p.data.guest_count || null, dj_id: p.data.dj_id || null,
   });
   if (!r.ok) return fail(r.error);
   revalidatePath('/admin', 'layout');
-  return ok({ eventId: r.data.event_id, link: r.data.activation_link, emailSent: !!r.data.email?.sent });
+  return ok({ eventId: r.data.event_id, link: r.data.activation_link, emailSent: !!r.data.email?.sent,
+    link2: r.data.activation_link_2 ?? null, emailSent2: !!r.data.email_2?.sent });
 }
 
 export async function adminActivationLink(target: { eventId?: string; djId?: string }, sendEmail = false): Promise<ActionResult<{ link: string; emailSent: boolean }>> {

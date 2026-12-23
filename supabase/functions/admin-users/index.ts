@@ -1,6 +1,6 @@
 // admin-users — the only place the service-role key is used.
-// Creates couple / DJ accounts and returns one-time activation links.
-// Every action except `bootstrap` and the public `self_signup` requires the caller to be an admin of the target company.
+// Creates couple / DJ accounts and returns activation links.
+// Every action except `bootstrap` and the public `self_signup`, `password_reset` and `activation_*` requires the caller to be an admin of the target company.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -96,19 +96,49 @@ async function findUserByEmail(e: string) {
   return u.user ?? null;
 }
 
-/** Returns an activation link for a new or existing user. */
+/** sha256 hex of an activation token */
+async function sha256(t: string) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+  return Array.from(new Uint8Array(d), (x) => x.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Returns an activation link for a new or existing user.
+ * The link carries our own random token (not a Supabase Auth email token): it does not expire, a newer link
+ * doesn't cancel an older one, and link previews can't spend it. It is spent only when a password is chosen with it.
+ */
 async function activationLink(companyId: string, e: string, meta: Record<string, unknown>) {
   const APP_URL = await appUrlFor(companyId);
   const existing = await findUserByEmail(e);
-  // first contact → invite (creates the user); afterwards → recovery (sets a new password)
-  const type = existing ? 'recovery' : 'invite';
-  const { data, error } = await admin.auth.admin.generateLink({
-    type, email: e, options: { data: meta, redirectTo: `${APP_URL}/auth/confirm` },
-  } as Parameters<typeof admin.auth.admin.generateLink>[0]);
-  if (error || !data?.properties?.hashed_token || !data.user) throw new HttpError(500, 'link_failed', error?.message);
-  const link = `${APP_URL}/auth/confirm?token_hash=${encodeURIComponent(data.properties.hashed_token)}&type=${type}&next=${encodeURIComponent('/activate')}`;
-  return { userId: data.user.id, link, type, isNew: !existing };
+  let userId = existing?.id;
+  if (!userId) {
+    const { data, error } = await admin.auth.admin.createUser({ email: e, email_confirm: true, user_metadata: meta });
+    if (error || !data.user) throw new HttpError(500, 'link_failed', error?.message);
+    userId = data.user.id;
+  }
+  const raw = crypto.getRandomValues(new Uint8Array(32));
+  const token = btoa(String.fromCharCode(...raw)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const { error } = await admin.from('activation_tokens').insert({ token_hash: await sha256(token), user_id: userId, company_id: companyId });
+  if (error) throw new HttpError(500, 'link_failed', error.message);
+  const link = `${APP_URL}/activate/start?t=${token}`;
+  return { userId, link, type: existing ? 'recovery' : 'invite', isNew: !existing };
 }
+
+/** The open activation token for `t`, with its user (null: no such link, or already used, or a blocked login). */
+async function openToken(t: unknown) {
+  const s = str(t, 't', { required: true, max: 100 })!;
+  if (!/^[A-Za-z0-9_-]{20,100}$/.test(s)) return { state: 'invalid' as const };
+  const { data } = await admin.from('activation_tokens').select('token_hash, user_id, used_at').eq('token_hash', await sha256(s)).maybeSingle();
+  if (!data) return { state: 'invalid' as const };
+  const { data: u } = await admin.auth.admin.getUserById(data.user_id as string);
+  if (!u.user?.email) return { state: 'invalid' as const };
+  if (data.used_at) return { state: 'used' as const, email: u.user.email };
+  // a self sign-up still waiting for approval can't activate yet
+  if (u.user.banned_until && Date.parse(u.user.banned_until) > Date.now()) return { state: 'pending' as const, email: u.user.email };
+  return { state: 'ready' as const, email: u.user.email, userId: u.user.id, hash: data.token_hash as string };
+}
+/** activation_peek / activation_redeem attempts per IP in the last hour */
+const tokenHits = new Map<string, number[]>();
 
 async function maybeEmail(to: string, subject: string, html: string, fromName?: string) {
   if (!RESEND_API_KEY || !EMAIL_FROM) return { sent: false, reason: 'email_not_configured' };
@@ -213,20 +243,30 @@ const actions: Record<string, (req: Request, b: Body) => Promise<unknown>> = {
     const companyId = uuid(b.company_id, 'company_id')!;
     const { user, asCaller } = await requireAdmin(req, companyId);
     const e = email(b.email)!;
+    // the other partner's email (optional): a login of their own, invited together
+    const e2 = email(b.email2, false);
+    if (e2 && e2 === e) throw new HttpError(400, 'invalid_input', 'the two emails are the same');
     const p1 = str(b.partner_one_name, 'partner_one_name', { required: true, max: 80 })!;
+    const p2 = str(b.partner_two_name, 'partner_two_name', { max: 80 });
     const guest = b.guest_count === undefined || b.guest_count === null || b.guest_count === '' ? null : Number(b.guest_count);
     if (guest !== null && (!Number.isInteger(guest) || guest < 1 || guest > 5000)) throw new HttpError(400, 'invalid_input', 'guest_count is invalid');
     const date = str(b.wedding_date, 'wedding_date', { max: 10 });
     if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new HttpError(400, 'invalid_input', 'wedding_date is invalid');
 
-    const existing = await findUserByEmail(e);
-    if (existing) {
+    for (const addr of [e, e2]) {
+      if (!addr) continue;
+      const existing = await findUserByEmail(addr);
+      if (!existing) continue;
       const { data: m } = await admin.from('company_members').select('role').eq('company_id', companyId).eq('user_id', existing.id).maybeSingle();
       if (m && m.role !== 'couple') throw new HttpError(409, 'role_conflict', `this email already belongs to a ${m.role}`);
+      if (addr === e2) {
+        const { data: other } = await admin.from('couple_members').select('event_id').eq('user_id', existing.id).limit(1).maybeSingle();
+        if (other) throw new HttpError(409, 'already_in_other_event');
+      }
     }
     const { data: ev, error } = await admin.from('wedding_events').insert({
       company_id: companyId, partner_one_name: p1,
-      partner_two_name: str(b.partner_two_name, 'partner_two_name', { max: 80 }),
+      partner_two_name: p2,
       wedding_date: date, venue_name: str(b.venue_name, 'venue_name', { max: 120 }),
       venue_city: str(b.venue_city, 'venue_city', { max: 80 }), guest_count: guest,
       invite_email: e, created_by: user.id,
@@ -238,6 +278,13 @@ const actions: Record<string, (req: Request, b: Body) => Promise<unknown>> = {
       await ensureMembership(admin, companyId, userId, 'couple');
       const { error: cmErr } = await admin.from('couple_members').insert({ event_id: ev.id, user_id: userId });
       if (cmErr) throw new HttpError(500, 'membership_failed', cmErr.message);
+      let second: { userId: string; link: string } | null = null;
+      if (e2) {
+        second = await activationLink(companyId, e2, { full_name: p2 ?? '', locale: b.locale === 'en' ? 'en' : 'he' });
+        await ensureMembership(admin, companyId, second.userId, 'couple');
+        const { error: cm2 } = await admin.from('couple_members').insert({ event_id: ev.id, user_id: second.userId });
+        if (cm2) throw new HttpError(500, 'membership_failed', cm2.message);
+      }
 
       let assignment = null;
       let djId = uuid(b.dj_id, 'dj_id', false);
@@ -255,9 +302,16 @@ const actions: Record<string, (req: Request, b: Body) => Promise<unknown>> = {
       await admin.from('activity_events').insert({ company_id: companyId, event_id: ev.id, actor_id: user.id,
         type: 'couple_created', entity_type: 'wedding_event', entity_id: ev.id, staff_only: true, payload: {} });
       const brand = await brandNameFor(companyId);
+      // each partner gets their own email with their own link (each chooses their own password)
       const mail = inviteMail(p1, link, brand, b.locale === 'en');
       const email_result = b.send_email ? await maybeEmail(e, mail.subject, mail.html, brand) : { sent: false, reason: 'not_requested' };
-      return { event_id: ev.id, user_id: userId, activation_link: link, assignment, email: email_result };
+      let email_result_2 = null;
+      if (second && e2) {
+        const mail2 = inviteMail(p2 ?? '', second.link, brand, b.locale === 'en');
+        email_result_2 = b.send_email ? await maybeEmail(e2, mail2.subject, mail2.html, brand) : { sent: false, reason: 'not_requested' };
+      }
+      return { event_id: ev.id, user_id: userId, activation_link: link, assignment, email: email_result,
+        user_id_2: second?.userId ?? null, activation_link_2: second?.link ?? null, email_2: email_result_2 };
     } catch (err) {
       // keep the system consistent: no orphan event without a login
       await admin.from('wedding_events').delete().eq('id', ev.id);
@@ -522,6 +576,26 @@ const actions: Record<string, (req: Request, b: Body) => Promise<unknown>> = {
     if (error) throw new HttpError(400, 'delete_failed', error.message);
     await removeCoupleLogin(ev.company_id, userId);
     return { removed: userId };
+  },
+
+  /** Public: what an activation link leads to (ready / used / pending / invalid) and the account's email. Spends nothing. */
+  async activation_peek(req, b) {
+    if (!brake(tokenHits, `peek:${await clientIp(req)}`, 120)) throw new HttpError(429, 'rate_limited');
+    const t = await openToken(b.t);
+    return { state: t.state, email: 'email' in t ? t.email : null };
+  },
+
+  /** Public: choose a password with an activation link. Closes every open link of that user. */
+  async activation_redeem(req, b) {
+    if (!brake(tokenHits, `redeem:${await clientIp(req)}`, 30)) throw new HttpError(429, 'rate_limited');
+    const password = typeof b.password === 'string' ? b.password : '';
+    if (password.length < 8 || password.length > 72) throw new HttpError(400, 'weak_password');
+    const t = await openToken(b.t);
+    if (t.state !== 'ready') return { state: t.state, email: 'email' in t ? t.email : null };
+    const { error } = await admin.auth.admin.updateUserById(t.userId, { password, email_confirm: true });
+    if (error) throw new HttpError(400, error.code === 'weak_password' ? 'weak_password' : 'update_failed', error.message);
+    await admin.from('activation_tokens').update({ used_at: new Date().toISOString() }).eq('user_id', t.userId).is('used_at', null);
+    return { state: 'done', email: t.email };
   },
 
   async activation_link(req, b) {

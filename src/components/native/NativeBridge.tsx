@@ -31,7 +31,10 @@ export function NativeBridge() {
     const platform = cap.getPlatform?.() === 'ios' ? 'ios' : 'android';
     const { PushNotifications: push, App: app } = cap.Plugins ?? {};
     const subs: Promise<Listener>[] = [];
-    if (push) {
+    // Android push needs Firebase (google-services.json) built into the app. Without it, register() crashes the
+    // whole app natively right after sign-in, so Android stays off until a build with Firebase is out.
+    const pushReady = platform === 'ios' || process.env.NEXT_PUBLIC_ANDROID_PUSH === '1';
+    if (push && pushReady) {
       subs.push(push.addListener('registration', (t) => { if (t.value) void registerPushDevice({ platform, token: t.value, locale }); }));
       subs.push(push.addListener('pushNotificationActionPerformed', (a) => {
         const link = a.notification?.data?.link;

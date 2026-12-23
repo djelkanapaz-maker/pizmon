@@ -13,7 +13,7 @@ describe('one-time bootstrap token', () => {
     expect(wrong.status).toBe(403);
     const ok = await fn('bootstrap', { company_slug: slug, email: uniq('boot') }, undefined, { 'x-bootstrap-secret': token });
     expect(ok.status).toBe(200);
-    expect(ok.body.activation_link).toMatch(/^https:\/\/app\.example\.com\/auth\/confirm\?token_hash=/);
+    expect(ok.body.activation_link).toMatch(/^https:\/\/app\.example\.com\/activate\/start\?t=[A-Za-z0-9_-]{40,}$/);
     const again = await fn('bootstrap', { company_slug: slug, email: uniq('boot') }, undefined, { 'x-bootstrap-secret': token });
     expect(again.status).toBe(403);
     const left = await sql(`select 1 from private.bootstrap_tokens where company_id = $1`, [c.id]);
