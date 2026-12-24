@@ -12,7 +12,7 @@ type Plugins = {
     register: () => Promise<void>;
     addListener: (e: string, cb: (x: { value?: string; notification?: { data?: Record<string, unknown> } }) => void) => Promise<Listener>;
   };
-  App?: { addListener: (e: string, cb: (x: { canGoBack: boolean }) => void) => Promise<Listener>; exitApp: () => void };
+  App?: { addListener: (e: string, cb: (x: { canGoBack: boolean }) => void) => Promise<Listener>; exitApp: () => void; getInfo?: () => Promise<{ build: string }> };
 };
 type Cap = { isNativePlatform?: () => boolean; getPlatform?: () => string; Plugins?: Plugins };
 
@@ -31,18 +31,22 @@ export function NativeBridge() {
     const platform = cap.getPlatform?.() === 'ios' ? 'ios' : 'android';
     const { PushNotifications: push, App: app } = cap.Plugins ?? {};
     const subs: Promise<Listener>[] = [];
-    // Android push needs Firebase (google-services.json) built into the app. Without it, register() crashes the
-    // whole app natively right after sign-in, so Android stays off until a build with Firebase is out.
-    const pushReady = platform === 'ios' || process.env.NEXT_PUBLIC_ANDROID_PUSH === '1';
-    if (push && pushReady) {
-      subs.push(push.addListener('registration', (t) => { if (t.value) void registerPushDevice({ platform, token: t.value, locale }); }));
-      subs.push(push.addListener('pushNotificationActionPerformed', (a) => {
-        const link = a.notification?.data?.link;
-        if (typeof link === 'string') {
-          try { const u = new URL(link, location.origin); if (u.origin === location.origin) router.push(u.pathname + u.search); } catch { /* ignore */ }
-        }
-      }));
+    // Android push needs Firebase (google-services.json) built into the app. Builds before 15 don't have it, and
+    // register() there crashes the whole app natively right after sign-in, so those builds never register.
+    const ANDROID_FIREBASE_BUILD = 15;
+    if (push) {
       void (async () => {
+        if (platform === 'android') {
+          const build = Number((await app?.getInfo?.())?.build ?? 0);
+          if (!(build >= ANDROID_FIREBASE_BUILD)) return;
+        }
+        subs.push(push.addListener('registration', (t) => { if (t.value) void registerPushDevice({ platform, token: t.value, locale }); }));
+        subs.push(push.addListener('pushNotificationActionPerformed', (a) => {
+          const link = a.notification?.data?.link;
+          if (typeof link === 'string') {
+            try { const u = new URL(link, location.origin); if (u.origin === location.origin) router.push(u.pathname + u.search); } catch { /* ignore */ }
+          }
+        }));
         let perm = await push.checkPermissions();
         if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') perm = await push.requestPermissions();
         if (perm.receive === 'granted') await push.register();
