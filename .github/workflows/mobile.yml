@@ -80,7 +80,7 @@ jobs:
         run: |
           test -n "$KEYSTORE_B64" || { echo "::error::Add the ANDROID_KEYSTORE_BASE64 secret first"; exit 1; }
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
-          if [ -n "$GOOGLE_SERVICES_JSON" ]; then echo "$GOOGLE_SERVICES_JSON" > android/app/google-services.json; else echo "::warning::No GOOGLE_SERVICES_JSON: push notifications won't work on Android"; fi
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then echo "$GOOGLE_SERVICES_JSON" > android/app/google-services.json; elif [ ! -f android/app/google-services.json ]; then echo "::warning::No google-services.json: push notifications won't work on Android"; fi
       - name: Build signed .aab
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/upload.jks
