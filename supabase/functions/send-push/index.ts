@@ -1,13 +1,12 @@
 // send-push — delivers a new in-app notification to the user's phones.
-// Called by the notifications trigger (pg_net) with x-push-secret. Android via FCM HTTP v1,
+// Called by the notifications trigger (pg_net) with x-push-secret (checked against private.app_settings). Android via FCM HTTP v1,
 // iOS via APNs (token-based auth). Credentials are edge-function secrets:
-//   PUSH_SECRET, FCM_SERVICE_ACCOUNT (JSON), APNS_KEY (.p8 contents), APNS_KEY_ID, APNS_TEAM_ID,
+//   FCM_SERVICE_ACCOUNT (JSON), APNS_KEY (.p8 contents), APNS_KEY_ID, APNS_TEAM_ID,
 //   APNS_BUNDLE_ID (default com.elkanapaz.pizmon), APNS_SANDBOX ("true" for development builds)
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
-const SECRET = Deno.env.get('PUSH_SECRET') ?? '';
-const APP_URL = (Deno.env.get('APP_URL') ?? 'https://app.elkanapaz.com').replace(/\/$/, '');
+const APP_URL = (Deno.env.get('APP_URL') ?? 'https://www.paskol.app').replace(/\/$/, '');
 
 const b64url = (b: ArrayBuffer | Uint8Array | string) => {
   const bytes = typeof b === 'string' ? new TextEncoder().encode(b) : b instanceof Uint8Array ? b : new Uint8Array(b);
@@ -72,11 +71,13 @@ async function sendIos(token: string, title: string, link: string, brand = 'פס
 }
 
 Deno.serve(async (req) => {
-  if (req.method !== 'POST' || !SECRET || req.headers.get('x-push-secret') !== SECRET) return new Response('forbidden', { status: 403 });
+  // the shared secret lives in private.app_settings (push_secret); push_payload checks it and refuses anything else
+  const SECRET = req.headers.get('x-push-secret') ?? '';
+  if (req.method !== 'POST' || !SECRET) return new Response('forbidden', { status: 403 });
   const { notification_id } = await req.json().catch(() => ({}));
   if (typeof notification_id !== 'string') return new Response('bad request', { status: 400 });
   const { data, error } = await db.rpc('push_payload', { p_notification: notification_id, p_secret: SECRET });
-  if (error) return new Response('error', { status: 500 });
+  if (error) return new Response(error.code === '42501' ? 'forbidden' : 'error', { status: error.code === '42501' ? 403 : 500 });
   // a company with its own brand (its own logo) sends under its own name
   const { data: n } = await db.from('notifications').select('company:companies(brand_name, logo_url)').eq('id', notification_id).maybeSingle();
   const company = (n?.company ?? null) as { brand_name: string; logo_url: string | null } | null;
